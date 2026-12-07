@@ -20,6 +20,7 @@ import vazkii.botania.common.block.block_entity.BotaniaBlockEntities;
 import vazkii.botania.common.handler.BotaniaSounds;
 import vazkii.botania.common.helper.MathHelper;
 import vazkii.botania.common.internal_caps.SlimeChunkSpawned;
+import vazkii.botania.xplat.OverpoweredConfig;
 import vazkii.botania.xplat.XplatAbstractions;
 
 import java.util.List;
@@ -45,7 +46,9 @@ public class NarslimmusBlockEntity extends GeneratingFlowerBlockEntity {
 
 		List<Slime> slimes = getLevel().getEntitiesOfClass(Slime.class,
 				MathHelper.inflateBoxAround(getEffectivePos(), RANGE),
-				slime -> slime.isAlive() && SlimeChunkSpawned.MARKER.existsFor(slime));
+				// Overpowered: optionally accept all slimes, not only the ones spawned in slime chunks
+				slime -> slime.isAlive() && (OverpoweredConfig.get().skipNarslimmusNaturalCheck()
+						|| SlimeChunkSpawned.MARKER.existsFor(slime)));
 		for (Slime slime : slimes) {
 			int size = slime.getSize();
 			if (!slime.level().isClientSide()) {

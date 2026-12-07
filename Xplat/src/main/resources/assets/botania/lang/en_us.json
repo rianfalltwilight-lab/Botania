@@ -97,6 +97,7 @@
   "botaniamisc.unboundWarp": "Unbound Warp Point",
   "botaniamisc.clickToAddWarp": "Right-click to bind to this position",
   "botaniamisc.hasKeepIvy": "Has Resolute Ivy",
+  "botaniamisc.overpowered.manaAmount": "Mana: %s/%s (%s)",
   "botaniamisc.active": "\u00a7aActive",
   "botaniamisc.inactive": "\u00a7cInactive",
   "botaniamisc.advancements": "Botania Advancements",

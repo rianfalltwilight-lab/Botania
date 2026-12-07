@@ -29,6 +29,7 @@ import vazkii.botania.api.state.BotaniaStateProperties;
 import vazkii.botania.client.fx.WispParticleData;
 import vazkii.botania.common.component.BotaniaDataComponents;
 import vazkii.botania.mixin.FlowingFluidAccessor;
+import vazkii.botania.xplat.OverpoweredConfig;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -79,7 +80,11 @@ public abstract class FluidGeneratorBlockEntity extends GeneratingFlowerBlockEnt
 		}
 		// flower is not generating mana anymore, but may or may not be in cooldown now
 
-		if (getMana() < getMaxMana()) {
+		// Overpowered: optionally don't look for fluid during the cooldown. Consuming a source then only restarted
+		// the cooldown. Only the search is skipped, the state update below still has to run.
+		boolean passiveCooldown = cooldown > 0 && OverpoweredConfig.get().enablesPassiveThermalily();
+
+		if (getMana() < getMaxMana() && !passiveCooldown) {
 
 			for (BlockPos pos : getShuffledPositionsAround(getEffectivePos())) {
 

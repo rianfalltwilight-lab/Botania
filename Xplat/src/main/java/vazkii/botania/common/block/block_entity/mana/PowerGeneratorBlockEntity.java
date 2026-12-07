@@ -25,6 +25,7 @@ import vazkii.botania.common.block.block_entity.BotaniaBlockEntities;
 import vazkii.botania.common.block.mana.ManaSpreaderBlock;
 import vazkii.botania.common.helper.NbtHelper;
 import vazkii.botania.common.item.lens.PotencyLens;
+import vazkii.botania.xplat.OverpoweredConfig;
 import vazkii.botania.xplat.XplatAbstractions;
 
 public class PowerGeneratorBlockEntity extends BlockEntity implements ManaReceiver {
@@ -41,7 +42,9 @@ public class PowerGeneratorBlockEntity extends BlockEntity implements ManaReceiv
 	}
 
 	public static void serverTick(Level level, BlockPos pos, BlockState state, PowerGeneratorBlockEntity self) {
-		int toTransfer = Math.min(self.energy, MAX_ENERGY_TRANSFER);
+		// Overpowered: optionally raise the maximum output per tick
+		long maxTransfer = (long) MAX_ENERGY_TRANSFER * OverpoweredConfig.get().multiplyFEGeneratorOutput();
+		int toTransfer = (int) Math.min(self.energy, maxTransfer);
 		int unconsumed = XplatAbstractions.INSTANCE.transferEnergyToNeighbors(level, pos, toTransfer);
 		if (unconsumed != toTransfer) {
 			self.energy -= (toTransfer - unconsumed);

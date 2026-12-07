@@ -111,6 +111,8 @@ jar {
     from(rootProject.file("LICENSE")) {
         rename { "${it}_${mod_name}" }
     }
+    // licenses of code imported from other projects, e.g. the MIT notice of Botania Overpowered
+    from(rootProject.file("ALTERNATE_LICENSES.txt"))
 
     exclude("**/*.bat")
     exclude("**/*.psd")

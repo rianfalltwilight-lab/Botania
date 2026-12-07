@@ -11,6 +11,7 @@ package vazkii.botania.common.entity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -24,7 +25,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 
 import vazkii.botania.client.fx.SparkleParticleData;
+import vazkii.botania.common.helper.OverpoweredWeaponHelper;
 import vazkii.botania.xplat.BotaniaConfig;
+import vazkii.botania.xplat.OverpoweredConfig;
 
 import java.util.List;
 
@@ -96,7 +99,18 @@ public class FallingStarEntity extends LegallyDistinctThrowableProjectile {
 			return;
 		}
 		if (!level().isClientSide()) {
-			if (e != getOwner() && e.isAlive()) {
+			OverpoweredConfig.Access config = OverpoweredConfig.get();
+			if (config.fallingStarSkipsNonLiving() && !(e instanceof LivingEntity)) {
+				// Overpowered: don't hurt item frames and other non-living entities
+			} else if (e != getOwner() && e.isAlive() && config.fallingStarInheritsItemDamage()
+					&& getOwner() instanceof LivingEntity attacker) {
+				// Overpowered: the star deals the sword's damage (doubled on a 25% critical) and fire aspect
+				DamageSource source = attacker instanceof Player player
+						? player.damageSources().playerAttack(player)
+						: attacker.damageSources().mobAttack(attacker);
+				float damage = OverpoweredWeaponHelper.attackDamage(attacker, e, source);
+				OverpoweredWeaponHelper.hurtWithWeapon(attacker, e, source, Math.random() < 0.25 ? damage * 2 : damage);
+			} else if (e != getOwner() && e.isAlive()) {
 				if (getOwner() instanceof Player player) {
 					e.hurt(player.damageSources().playerAttack(player), Math.random() < 0.25 ? 10 : 5);
 				} else {

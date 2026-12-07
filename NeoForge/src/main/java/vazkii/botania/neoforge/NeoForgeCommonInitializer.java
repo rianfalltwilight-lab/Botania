@@ -43,6 +43,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.fml.event.lifecycle.InterModEnqueueEvent;
@@ -140,7 +141,9 @@ import vazkii.botania.common.world.SkyblockChunkGenerator;
 import vazkii.botania.common.world.SkyblockWorldEvents;
 import vazkii.botania.neoforge.integration.InventorySorterIntegration;
 import vazkii.botania.neoforge.integration.corporea.NeoForgeCapCorporeaNodeDetector;
+import vazkii.botania.neoforge.integration.create.CreateOverpoweredIntegration;
 import vazkii.botania.neoforge.integration.curios.CurioIntegration;
+import vazkii.botania.neoforge.integration.mekanism.MekanismOverpoweredIntegration;
 import vazkii.botania.neoforge.internal_caps.BotaniaNeoforgeDataComponents;
 import vazkii.botania.neoforge.internal_caps.ExtrapolatedBucketFluidHandler;
 import vazkii.botania.neoforge.internal_caps.NeoForgeInternalEntityCapabilities;
@@ -170,6 +173,9 @@ public class NeoForgeCommonInitializer {
 						CorporeaHelper.instance(), ManaItemHandler.instance()));
 
 		NeoForgeBotaniaConfig.setup(modContainer);
+		if (ModList.get().isLoaded("mekanism")) {
+			MekanismOverpoweredIntegration.init();
+		}
 		EquipmentHandler.init();
 		modBus.register(this);
 		modBus.addListener(NeoForgePacketHandler::registerPayloadHandlers);
@@ -519,6 +525,14 @@ public class NeoForgeCommonInitializer {
 
 		attachItemCaps(e);
 		registerBlockCapabilities(e);
+
+		// Overpowered integrations; the classes are only loaded when the other mod is present
+		if (ModList.get().isLoaded("create")) {
+			CreateOverpoweredIntegration.registerCapabilities(e);
+		}
+		if (ModList.get().isLoaded("mekanism")) {
+			MekanismOverpoweredIntegration.registerCapabilities(e);
+		}
 	}
 
 	private void attachItemCaps(RegisterCapabilitiesEvent e) {

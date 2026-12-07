@@ -36,6 +36,8 @@ public final class BlockEntityConstants {
 	);
 
 	public static final Set<BlockEntityType<? extends WandBindable>> SELF_WAND_BINDABLE_BES = ImmutableSet.of(
+			// mana pylon pump (Overpowered)
+			BotaniaBlockEntities.MANA_PYLON,
 			// generating flowers
 			BotaniaBlockEntities.DANDELIFEON, BotaniaBlockEntities.ENDOFLAME, BotaniaBlockEntities.ENTROPINNYUM,
 			BotaniaBlockEntities.GOURMARYLLIS, BotaniaBlockEntities.HYDROANGEAS, BotaniaBlockEntities.KEKIMURUS,

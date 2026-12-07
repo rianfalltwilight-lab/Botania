@@ -96,6 +96,7 @@
   "botaniamisc.unboundWarp": "解除绑定至该传送点",
   "botaniamisc.clickToAddWarp": "右击绑定该位置",
   "botaniamisc.hasKeepIvy": "附有坚毅之藤",
+  "botaniamisc.overpowered.manaAmount": "魔力：%s/%s（%s）",
   "botaniamisc.active": "\u00a7a激活",
   "botaniamisc.inactive": "\u00a7c关闭",
   "botaniamisc.advancements": "植物魔法进度",

@@ -21,6 +21,7 @@ import net.minecraft.world.level.Level;
 import vazkii.botania.api.item.AncientWillContainer;
 import vazkii.botania.common.helper.DataComponentHelper;
 import vazkii.botania.common.item.AncientWillItem;
+import vazkii.botania.common.item.equipment.armor.terrasteel.TerrasteelHelmItem;
 
 import java.util.Objects;
 
@@ -45,7 +46,7 @@ public class AncientWillRecipe extends CustomRecipe {
 						return false;
 					}
 					foundWill = item;
-				} else if (stack.getItem() instanceof AncientWillContainer container) {
+				} else if (TerrasteelHelmItem.findWillContainer(stack) instanceof AncientWillContainer container) {
 					if (foundContainer != null) {
 						return false;
 					}
@@ -68,7 +69,7 @@ public class AncientWillRecipe extends CustomRecipe {
 		for (int i = 0; i < inv.size(); i++) {
 			ItemStack stack = inv.getItem(i);
 			if (!stack.isEmpty()) {
-				if (stack.getItem() instanceof AncientWillContainer && item.isEmpty()) {
+				if (TerrasteelHelmItem.findWillContainer(stack) != null && item.isEmpty()) {
 					item = stack;
 				} else {
 					will = ((AncientWillItem) stack.getItem()).type; // we already verified this is a will in matches()
@@ -76,7 +77,7 @@ public class AncientWillRecipe extends CustomRecipe {
 			}
 		}
 
-		AncientWillContainer container = (AncientWillContainer) item.getItem();
+		AncientWillContainer container = Objects.requireNonNull(TerrasteelHelmItem.findWillContainer(item));
 		if (container.hasAncientWill(item, Objects.requireNonNull(will))) {
 			return ItemStack.EMPTY;
 		}

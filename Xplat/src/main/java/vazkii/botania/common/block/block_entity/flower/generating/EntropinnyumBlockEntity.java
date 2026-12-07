@@ -22,6 +22,7 @@ import vazkii.botania.common.block.block_entity.BotaniaBlockEntities;
 import vazkii.botania.common.handler.BotaniaSounds;
 import vazkii.botania.common.helper.MathHelper;
 import vazkii.botania.common.internal_caps.UnethicalTnt;
+import vazkii.botania.xplat.OverpoweredConfig;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -46,13 +47,16 @@ public class EntropinnyumBlockEntity extends GeneratingFlowerBlockEntity {
 		getLevel().getEntities(EntityTypeTest.forClass(PrimedTnt.class),
 				MathHelper.inflateBoxAround(getEffectivePos(), RANGE),
 				primedTnt -> primedTnt.isAlive() && primedTnt.getFuse() == 1
-						&& getLevel().getFluidState(primedTnt.blockPosition()).isEmpty(),
+				// Overpowered: optionally accept TNT inside liquids
+						&& (OverpoweredConfig.get().enableEntropinnyumUnderwater()
+								|| getLevel().getFluidState(primedTnt.blockPosition()).isEmpty()),
 				tnts, 1);
 		if (tnts.isEmpty()) {
 			return;
 		}
 		PrimedTnt tnt = tnts.getFirst();
-		boolean unethical = UnethicalTnt.MARKER.existsFor(tnt);
+		// Overpowered: optionally accept TNT from duplicators
+		boolean unethical = !OverpoweredConfig.get().skipEntropinnyumDuperCheck() && UnethicalTnt.MARKER.existsFor(tnt);
 		tnt.playSound(unethical ? BotaniaSounds.ENTROPINNYUM_ANGRY : BotaniaSounds.ENTROPINNYUM_HAPPY, 1F,
 				(1F + (getLevel().getRandom().nextFloat() - getLevel().getRandom().nextFloat()) * 0.2F) * 0.7F);
 		tnt.discard();

@@ -8,6 +8,22 @@ repositories {
         name = "C4"
         url = "https://maven.theillusivec4.top/"
     }
+    maven {
+        // Mekanism, for the Overpowered MekaSuit integration
+        name = "ModMaven"
+        url = "https://modmaven.dev/"
+        content {
+            includeGroup "mekanism"
+        }
+    }
+    maven {
+        // Ponder, needed to compile against Create
+        name = "CreateMod"
+        url = "https://maven.createmod.net"
+        content {
+            includeGroup "net.createmod.ponder"
+        }
+    }
 }
 
 neoForge {
@@ -71,6 +87,11 @@ dependencies {
     compileOnly(variantOf(libs.emi.neoforge) { classifier("api") })
     compileOnly(libs.jei.neoforge.api)
     compileOnly(libs.rei.neoforge)
+
+    // Overpowered integrations, both optional at runtime; versions as on the production server
+    compileOnly("maven.modrinth:create:6.0.10+mc1.21.1") { transitive = false }
+    compileOnly("net.createmod.ponder:ponder-neoforge:1.0.82+mc1.21.1") { transitive = false }
+    compileOnly("mekanism:Mekanism:1.21.1-10.7.16.82") { transitive = false }
 
     compileOnly(libs.ears)
     compileOnly(libs.sodium.neoforge) { transitive = false }

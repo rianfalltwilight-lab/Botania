@@ -62,9 +62,13 @@ public abstract class PylonBlock extends BotaniaWaterloggedBlock implements Enti
 	@Nullable
 	@Override
 	public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+		// the pump (Overpowered) moves mana on the server and shows its particles on the client
 		return level.isClientSide()
-				? createTickerHelper(type, BotaniaBlockEntities.MANA_PYLON, this::clientTick)
-				: null;
+				? createTickerHelper(type, BotaniaBlockEntities.MANA_PYLON, (l, pos, s, be) -> {
+					clientTick(l, pos, s, be);
+					PylonBlockEntity.pumpTick(l, pos, s, be);
+				})
+				: createTickerHelper(type, BotaniaBlockEntities.MANA_PYLON, PylonBlockEntity::pumpTick);
 	}
 
 	// Note: The enchantment power values are duplicated in the following file. Make sure to keep them in sync:

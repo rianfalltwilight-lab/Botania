@@ -91,6 +91,7 @@ import vazkii.botania.integration.speedrunigt.BotaniaSpeedrunCategories;
 import vazkii.botania.mixin.BeaconBlockEntityAccessor;
 import vazkii.botania.mixin.MobAccessor;
 import vazkii.botania.network.clientbound.ArenaIndicatorEffectPacket;
+import vazkii.botania.xplat.OverpoweredConfig;
 import vazkii.botania.xplat.XplatAbstractions;
 import vazkii.patchouli.api.IMultiblock;
 import vazkii.patchouli.api.PatchouliAPI;
@@ -252,7 +253,7 @@ public class GaiaGuardianEntity extends Mob {
 
 	public static boolean validateArena(Player player, Level world, BlockPos pos) {
 		//initial checks
-		if (!(world.getBlockEntity(pos) instanceof BeaconBlockEntity) || !isTruePlayer(player)
+		if (!(world.getBlockEntity(pos) instanceof BeaconBlockEntity) || !isAllowedPlayer(player)
 				|| anyActiveArenasAround(world, pos)) {
 			return false;
 		}
@@ -552,21 +553,66 @@ public class GaiaGuardianEntity extends Mob {
 	@Override
 	public boolean hurt(DamageSource source, float amount) {
 		Entity e = source.getEntity();
-		if (e instanceof Player player && isTruePlayer(e) && getInvulTime() == 0) {
+		if (e instanceof Player player && isAllowedPlayer(e) && getInvulTime() == 0) {
 
 			if (!playersWhoAttacked.contains(player.getUUID())) {
 				playersWhoAttacked.add(player.getUUID());
 			}
 
-			return super.hurt(source, Math.min(DAMAGE_CAP, amount));
+			return super.hurt(source, capDamage(amount));
 		}
 
+		shortenSummoningOnBlockedHit();
 		return false;
+	}
+
+	/**
+	 * The 32 damage cap per hit, or with the Overpowered option no cap, except that the guardian can't be killed by
+	 * one hit before it is below 20% health (so its last phase and the rewards are not skipped).
+	 */
+	private float capDamage(float amount) {
+		if (!OverpoweredConfig.get().removesDamageCap()) {
+			return Math.min(DAMAGE_CAP, amount);
+		}
+		boolean dying = getHealth() / getMaxHealth() < 0.2F;
+		return dying ? amount : Math.min(getHealth() - 1, amount);
+	}
+
+	/** Players that may fight the guardian: real players, and with the Overpowered option fake players too. */
+	private static boolean isAllowedPlayer(@Nullable Entity e) {
+		if (OverpoweredConfig.get().allowsFakePlayer()) {
+			return e instanceof Player player && !player.isSpectator();
+		}
+		return isTruePlayer(e);
+	}
+
+	/**
+	 * Overpowered: a hit blocked while the guardian summons its waves skips part of the summoning, and spawns the
+	 * waves whose turn it skipped, in the same window as the regular summoning countdown.
+	 */
+	private void shortenSummoningOnBlockedHit() {
+		int skip = OverpoweredConfig.get().decreasesInvulTimeByAttacking();
+		if (level().isClientSide() || skip <= 0 || mobSpawnTicks <= 0 || mobSpawnTicks >= MOB_SPAWN_TICKS) {
+			return;
+		}
+		int oldTicks = mobSpawnTicks;
+		mobSpawnTicks = Math.max(0, mobSpawnTicks - skip);
+		List<Player> players = null;
+		// the countdown handles the new value itself on its next tick, so the skipped values are (new, old]
+		for (int ticks = oldTicks; ticks > mobSpawnTicks; ticks--) {
+			if (ticks % MOB_SPAWN_WAVE_TIME == 0 && ticks > MOB_SPAWN_END_TICKS
+					&& MOB_SPAWN_TICKS - ticks > MOB_SPAWN_START_TICKS * 2) {
+				if (players == null) {
+					players = getPlayersAround();
+				}
+				spawnMobs(players);
+			}
+		}
 	}
 
 	@Override
 	protected void actuallyHurt(DamageSource source, float amount) {
-		super.actuallyHurt(source, Math.min(DAMAGE_CAP, amount));
+		super.actuallyHurt(source, capDamage(amount));
 
 		Entity attacker = source.getDirectEntity();
 		if (attacker != null) {
@@ -585,7 +631,7 @@ public class GaiaGuardianEntity extends Mob {
 
 	@Override
 	protected float getDamageAfterArmorAbsorb(DamageSource source, float damage) {
-		return super.getDamageAfterArmorAbsorb(source, Math.min(DAMAGE_CAP, damage));
+		return super.getDamageAfterArmorAbsorb(source, capDamage(damage));
 	}
 
 	@Override
@@ -597,7 +643,7 @@ public class GaiaGuardianEntity extends Mob {
 		if (!level().isClientSide()) {
 			for (UUID u : playersWhoAttacked) {
 				Player player = level().getPlayerByUUID(u);
-				if (!isTruePlayer(player)) {
+				if (!isAllowedPlayer(player)) {
 					continue;
 				}
 				DamageSource currSource = player == lastAttacker ? source : player.damageSources().playerAttack(player);
@@ -653,7 +699,7 @@ public class GaiaGuardianEntity extends Mob {
 	@Override
 	protected void dropFromLootTable(DamageSource source, boolean wasRecentlyHit) {
 		// Save true killer, they get extra loot
-		if (wasRecentlyHit && isTruePlayer(source.getEntity())) {
+		if (wasRecentlyHit && isAllowedPlayer(source.getEntity())) {
 			trueKiller = (Player) source.getEntity();
 		}
 
@@ -665,7 +711,7 @@ public class GaiaGuardianEntity extends Mob {
 		// Generate loot table for every single attacking player
 		for (UUID u : playersWhoAttacked) {
 			Player player = level().getPlayerByUUID(u);
-			if (!isTruePlayer(player)) {
+			if (!isAllowedPlayer(player)) {
 				continue;
 			}
 

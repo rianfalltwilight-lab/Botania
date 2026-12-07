@@ -11,6 +11,7 @@ package vazkii.botania.common.item.equipment.tool;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
 
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
@@ -19,8 +20,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 
 import vazkii.botania.api.BotaniaAPI;
+import vazkii.botania.common.helper.OverpoweredWeaponHelper;
 import vazkii.botania.common.item.equipment.tool.manasteel.ManasteelSwordItem;
 import vazkii.botania.network.clientbound.ThundercallerEffectPacket;
+import vazkii.botania.xplat.OverpoweredConfig;
 import vazkii.botania.xplat.XplatAbstractions;
 
 import java.util.List;
@@ -48,10 +51,15 @@ public class ThundercallerItem extends ManasteelSwordItem {
 			}
 
 			LivingEntity target = (LivingEntity) entities.get(entity.level().getRandom().nextInt(entities.size()));
-			if (attacker instanceof Player player) {
-				target.hurt(player.damageSources().playerAttack(player), dmg);
+			DamageSource source = attacker instanceof Player player
+					? player.damageSources().playerAttack(player)
+					: attacker.damageSources().mobAttack(attacker);
+			// Overpowered: the lightning deals the sword's damage (one less per hop) and fire aspect
+			if (OverpoweredConfig.get().chainLightningInheritsItemDamage()) {
+				OverpoweredWeaponHelper.hurtWithWeapon(attacker, target, source,
+						OverpoweredWeaponHelper.attackDamage(attacker, target, source) - i);
 			} else {
-				target.hurt(attacker.damageSources().mobAttack(attacker), dmg);
+				target.hurt(source, dmg);
 			}
 
 			alreadyTargetedEntities.add(target.getId());

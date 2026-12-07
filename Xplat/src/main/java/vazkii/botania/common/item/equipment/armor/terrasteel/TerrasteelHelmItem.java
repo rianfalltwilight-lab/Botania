@@ -31,6 +31,7 @@ import vazkii.botania.common.component.BotaniaDataComponents;
 import vazkii.botania.common.item.BotaniaItems;
 
 import java.util.*;
+import java.util.function.Predicate;
 
 public class TerrasteelHelmItem extends TerrasteelArmorItem implements ManaDiscountArmor, AncientWillContainer {
 
@@ -94,19 +95,40 @@ public class TerrasteelHelmItem extends TerrasteelArmorItem implements ManaDisco
 		}
 	}
 
+	/**
+	 * Overpowered: helmets of other mods that take Ancient Wills like this helmet (stored the same way). Set by mod
+	 * integrations, e.g. for the MekaSuit helmet.
+	 */
+	public static Predicate<ItemStack> extraWillHelmet = stack -> false;
+	/** Overpowered: armor of other mods that counts as a full Terrasteel set. Set by mod integrations. */
+	public static Predicate<Player> extraTerraArmorSet = player -> false;
+
+	/** A Terrasteel helmet, or a helmet of another mod that takes Ancient Wills. */
+	public static boolean isWillHelmet(ItemStack stack) {
+		return stack.getItem() instanceof TerrasteelHelmItem || !stack.isEmpty() && extraWillHelmet.test(stack);
+	}
+
+	/** The Ancient Will container for a stack: the item itself, or this helmet's logic for {@link #extraWillHelmet}. */
+	@Nullable
+	public static AncientWillContainer findWillContainer(ItemStack stack) {
+		if (stack.getItem() instanceof AncientWillContainer container) {
+			return container;
+		}
+		return !stack.isEmpty() && extraWillHelmet.test(stack) ? (AncientWillContainer) BotaniaItems.TERRASTEEL_HELMET : null;
+	}
+
 	public static boolean hasAnyWill(ItemStack stack) {
 		return !getAncientWillsList(stack).isEmpty();
 	}
 
 	public static boolean hasTerraArmorSet(Player player) {
-		return ((TerrasteelHelmItem) BotaniaItems.TERRASTEEL_HELMET).hasArmorSet(player);
+		return ((TerrasteelHelmItem) BotaniaItems.TERRASTEEL_HELMET).hasArmorSet(player) || extraTerraArmorSet.test(player);
 	}
 
 	public static float getCritDamageMult(Player player) {
 		if (hasTerraArmorSet(player)) {
 			ItemStack stack = player.getItemBySlot(EquipmentSlot.HEAD);
-			if (!stack.isEmpty() && stack.getItem() instanceof TerrasteelHelmItem
-					&& hasAncientWill_(stack, AncientWillType.DHAROK)) {
+			if (isWillHelmet(stack) && hasAncientWill_(stack, AncientWillType.DHAROK)) {
 				return 1F + (1F - player.getHealth() / player.getMaxHealth()) * 0.5F;
 			}
 		}
@@ -116,7 +138,7 @@ public class TerrasteelHelmItem extends TerrasteelArmorItem implements ManaDisco
 	public static DamageSource onEntityAttacked(DamageSource source, float amount, Player player, LivingEntity entity) {
 		if (hasTerraArmorSet(player)) {
 			ItemStack stack = player.getItemBySlot(EquipmentSlot.HEAD);
-			if (!stack.isEmpty() && stack.getItem() instanceof TerrasteelHelmItem) {
+			if (isWillHelmet(stack)) {
 				// TODO: might be worth refactoring this to only get the set of wills once
 				if (hasAncientWill_(stack, AncientWillType.AHRIM)) {
 					entity.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 20, 1));

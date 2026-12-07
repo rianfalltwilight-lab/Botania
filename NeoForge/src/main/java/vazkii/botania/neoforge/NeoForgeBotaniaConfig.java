@@ -20,6 +20,7 @@ import org.apache.commons.lang3.tuple.Pair;
 
 import vazkii.botania.api.BotaniaAPI;
 import vazkii.botania.xplat.BotaniaConfig;
+import vazkii.botania.xplat.OverpoweredConfig;
 import vazkii.botania.xplat.XplatAbstractions;
 
 import java.util.Collections;
@@ -394,6 +395,7 @@ public final class NeoForgeBotaniaConfig {
 
 	public static void setup(ModContainer modContainer) {
 		modContainer.registerConfig(ModConfig.Type.COMMON, COMMON_SPEC);
+		modContainer.registerConfig(ModConfig.Type.COMMON, NeoForgeOverpoweredConfig.SPEC, NeoForgeOverpoweredConfig.FILE_NAME);
 
 		if (XplatAbstractions.INSTANCE.isPhysicalClient()) {
 			modContainer.registerConfig(ModConfig.Type.CLIENT, CLIENT_SPEC);
@@ -417,12 +419,14 @@ public final class NeoForgeBotaniaConfig {
 	}
 
 	private static void updateModConfig(ModConfig config) {
-		switch (config.getType()) {
-			case COMMON -> {
-				BotaniaConfig.setCommon(COMMON);
-				BotaniaConfig.resetPatchouliFlags();
-			}
-			case CLIENT -> BotaniaConfig.setClient(CLIENT);
+		// two common config files: tell them apart by spec
+		if (config.getSpec() == COMMON_SPEC) {
+			BotaniaConfig.setCommon(COMMON);
+			BotaniaConfig.resetPatchouliFlags();
+		} else if (config.getSpec() == CLIENT_SPEC) {
+			BotaniaConfig.setClient(CLIENT);
+		} else if (config.getSpec() == NeoForgeOverpoweredConfig.SPEC) {
+			OverpoweredConfig.set(NeoForgeOverpoweredConfig.INSTANCE);
 		}
 	}
 }

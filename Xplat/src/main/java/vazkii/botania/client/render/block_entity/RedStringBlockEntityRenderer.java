@@ -27,6 +27,7 @@ import vazkii.botania.client.core.helper.RenderHelper;
 import vazkii.botania.common.block.block_entity.red_string.RedStringBlockEntity;
 import vazkii.botania.common.helper.PlayerHelper;
 import vazkii.botania.common.item.WandOfTheForestItem;
+import vazkii.botania.xplat.OverpoweredConfig;
 
 import java.util.Random;
 
@@ -35,6 +36,11 @@ public class RedStringBlockEntityRenderer<T extends RedStringBlockEntity> implem
 	private static int transparency = 0;
 
 	public static void tick() {
+		// Overpowered: optionally always show red strings, also without a wand in hand
+		if (OverpoweredConfig.get().keepRedString()) {
+			transparency = 10;
+			return;
+		}
 		Player player = Minecraft.getInstance().player;
 		boolean hasWand = player != null && PlayerHelper.hasHeldItemClass(player, WandOfTheForestItem.class);
 		if (transparency > 0 && !hasWand) {

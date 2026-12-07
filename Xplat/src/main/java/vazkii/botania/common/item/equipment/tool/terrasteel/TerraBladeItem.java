@@ -30,10 +30,12 @@ import vazkii.botania.api.mana.BurstProperties;
 import vazkii.botania.api.mana.LensEffectItem;
 import vazkii.botania.common.entity.ManaBurstEntity;
 import vazkii.botania.common.handler.BotaniaSounds;
+import vazkii.botania.common.helper.OverpoweredWeaponHelper;
 import vazkii.botania.common.item.BotaniaItems;
 import vazkii.botania.common.item.equipment.tool.manasteel.ManasteelSwordItem;
 import vazkii.botania.network.serverbound.LeftClickPacket;
 import vazkii.botania.xplat.ClientXplatAbstractions;
+import vazkii.botania.xplat.OverpoweredConfig;
 
 import java.util.List;
 
@@ -130,7 +132,13 @@ public class TerraBladeItem extends ManasteelSwordItem implements LensEffectItem
 						} else if (thrower instanceof LivingEntity livingEntity) {
 							source = livingEntity.damageSources().mobAttack(livingEntity);
 						}
-						living.hurt(source, damage);
+						// Overpowered: the beam deals the thrower's weapon damage and fire aspect
+						if (OverpoweredConfig.get().terraBladeBeamInheritsItemDamage() && thrower instanceof LivingEntity attacker) {
+							OverpoweredWeaponHelper.hurtWithWeapon(attacker, living, source,
+									OverpoweredWeaponHelper.attackDamage(attacker, living, source));
+						} else {
+							living.hurt(source, damage);
+						}
 						entity.discard();
 						break;
 					}

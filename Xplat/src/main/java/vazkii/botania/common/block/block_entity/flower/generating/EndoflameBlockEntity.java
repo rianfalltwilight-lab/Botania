@@ -31,6 +31,7 @@ import vazkii.botania.common.internal_caps.ItemLifetime;
 import vazkii.botania.common.lib.BotaniaTags;
 import vazkii.botania.network.clientbound.FlowerTakeItemEffectPacket;
 import vazkii.botania.xplat.BotaniaConfig;
+import vazkii.botania.xplat.OverpoweredConfig;
 import vazkii.botania.xplat.XplatAbstractions;
 
 public class EndoflameBlockEntity extends GeneratingFlowerBlockEntity {
@@ -41,8 +42,12 @@ public class EndoflameBlockEntity extends GeneratingFlowerBlockEntity {
 	private static final int START_BURN_EVENT = 0;
 	private static final int COOLDOWN_TIME = 40;
 
+	private static final int BASE_MAX_MANA = 300;
+
 	private int burnTime = 0;
 	private int cooldownTime = 0;
+	/** Overpowered: capacity raised to hold a large fuel's output; not saved, like in the original mod. */
+	private int fuelMaxMana = 0;
 	private boolean wasBurningOnClient = false;
 
 	public EndoflameBlockEntity(BlockPos pos, BlockState state) {
@@ -67,6 +72,13 @@ public class EndoflameBlockEntity extends GeneratingFlowerBlockEntity {
 				}
 			}
 			return;
+		}
+
+		if (OverpoweredConfig.get().instantBurnFuel()) {
+			burnInstantly();
+		}
+		if (burnTime <= 0 && getMana() <= BASE_MAX_MANA) {
+			fuelMaxMana = 0;
 		}
 
 		boolean wasBurning = burnTime > 0;
@@ -108,7 +120,11 @@ public class EndoflameBlockEntity extends GeneratingFlowerBlockEntity {
 						XplatAbstractions.instance().sendToTracking(item,
 								FlowerTakeItemEffectPacket.creatOnFire(item.getId(), getEffectivePos(), 1));
 					}
-					this.burnTime = Math.min(FUEL_CAP, burnTime) / 2;
+					// Overpowered: optionally no 32000 tick limit per fuel item
+					this.burnTime = (OverpoweredConfig.get().breaksMaxBurningTimeLimit() ? burnTime : Math.min(FUEL_CAP, burnTime)) / 2;
+					if (OverpoweredConfig.get().extraCapacityForFuel()) {
+						fuelMaxMana = Math.max(fuelMaxMana, burnTimeToMana(this.burnTime));
+					}
 
 					EntityHelper.shrinkItem(item);
 					level.playSound(null, getEffectivePos(), BotaniaSounds.ENDOFLAME, SoundSource.BLOCKS, 1F, 1F);
@@ -150,7 +166,44 @@ public class EndoflameBlockEntity extends GeneratingFlowerBlockEntity {
 
 	@Override
 	public int getMaxMana() {
-		return 300;
+		if (OverpoweredConfig.get().extraCapacityForFuel() && fuelMaxMana > BASE_MAX_MANA) {
+			return fuelMaxMana;
+		}
+		return BASE_MAX_MANA;
+	}
+
+	/** Mana a burn time yields: 3 mana every 2 ticks. */
+	private static int burnTimeToMana(int burnTime) {
+		return (int) Math.min(Integer.MAX_VALUE, burnTime * 3L / 2);
+	}
+
+	private static int manaToBurnTime(int mana) {
+		return (int) Math.min(Integer.MAX_VALUE, mana * 2L / 3);
+	}
+
+	/**
+	 * Overpowered: turns the remaining burn time into mana at once, as far as it fits. If all of it fits, the flower
+	 * is done burning without going on cooldown, like in the original mod.
+	 */
+	private void burnInstantly() {
+		if (burnTime <= 0) {
+			return;
+		}
+		int space = getMaxMana() - getMana();
+		int fromFuel = burnTimeToMana(burnTime);
+		if (space >= fromFuel) {
+			addMana(fromFuel);
+			burnTime = 0;
+			if (getBlockState().getValue(BotaniaStateProperties.GENERATING)) {
+				level.gameEvent(null, GameEvent.BLOCK_DEACTIVATE, getBlockPos());
+				level.setBlock(getBlockPos(), getBlockState().setValue(BotaniaStateProperties.GENERATING, false),
+						Block.UPDATE_CLIENTS);
+			}
+		} else if (space > 0) {
+			addMana(space);
+			burnTime = Math.max(1, burnTime - manaToBurnTime(space));
+		}
+		markForPersisting();
 	}
 
 	@Override

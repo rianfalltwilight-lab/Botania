@@ -19,6 +19,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
@@ -65,6 +66,7 @@ import vazkii.botania.common.helper.PlayerHelper;
 import vazkii.botania.common.lib.BotaniaTags;
 import vazkii.botania.network.clientbound.EnchanterDestroyEffectPacket;
 import vazkii.botania.xplat.BotaniaConfig;
+import vazkii.botania.xplat.OverpoweredConfig;
 import vazkii.botania.xplat.XplatAbstractions;
 import vazkii.patchouli.api.IMultiblock;
 import vazkii.patchouli.api.IStateMatcher;
@@ -179,7 +181,7 @@ public class ManaEnchanterBlockEntity extends BlockEntity implements ManaReceive
 		if (count > 0 && !level.isClientSide()) {
 			for (ItemEntity entity : items) {
 				ItemStack item = entity.getItem();
-				if (item.is(Items.ENCHANTED_BOOK)) {
+				if (isEnchantmentSource(item)) {
 					ItemEnchantments itemenchantments = EnchantmentHelper.getEnchantmentsForCrafting(item);
 					if (!itemenchantments.isEmpty()) {
 						for (Object2IntMap.Entry<Holder<Enchantment>> entry : itemenchantments.entrySet()) {
@@ -200,9 +202,11 @@ public class ManaEnchanterBlockEntity extends BlockEntity implements ManaReceive
 			List<ItemEntity> items = level.getEntitiesOfClass(ItemEntity.class, new AABB(worldPosition.getX() - 2, worldPosition.getY(), worldPosition.getZ() - 2, worldPosition.getX() + 3, worldPosition.getY() + 1, worldPosition.getZ() + 3));
 			boolean addedEnch = false;
 
+			// Overpowered: optionally take all valid enchantments of a source at once (one source per gather step)
+			boolean takeAll = OverpoweredConfig.get().acceptsAllInsideBook();
 			for (ItemEntity entity : items) {
 				ItemStack item = entity.getItem();
-				if (item.is(Items.ENCHANTED_BOOK)) {
+				if (isEnchantmentSource(item)) {
 					ItemEnchantments itemenchantments = EnchantmentHelper.getEnchantmentsForCrafting(item);
 					if (!itemenchantments.isEmpty()) {
 						for (Object2IntMap.Entry<Holder<Enchantment>> entry : itemenchantments.entrySet()) {
@@ -210,11 +214,18 @@ public class ManaEnchanterBlockEntity extends BlockEntity implements ManaReceive
 							int enchantLvl = entry.getIntValue();
 							if (!hasEnchantAlready(ench) && isEnchantmentValid(ench)) {
 								this.enchants.add(new EnchantmentInstance(ench, enchantLvl));
-								level.playSound(null, worldPosition, BotaniaSounds.DING, SoundSource.BLOCKS, 1F, 1F);
 								addedEnch = true;
-								break;
+								if (!takeAll) {
+									break;
+								}
 							}
 						}
+					}
+				}
+				if (addedEnch) {
+					level.playSound(null, worldPosition, BotaniaSounds.DING, SoundSource.BLOCKS, 1F, 1F);
+					if (takeAll) {
+						break;
 					}
 				}
 			}
@@ -299,6 +310,14 @@ public class ManaEnchanterBlockEntity extends BlockEntity implements ManaReceive
 						if (EnchantmentHelper.getItemEnchantmentLevel(data.enchantment, self.itemToEnchant) == 0) {
 							self.itemToEnchant.enchant(data.enchantment, data.level);
 						}
+					}
+
+					// Overpowered: an enchanted plain book becomes an enchanted book
+					if (self.itemToEnchant.is(Items.BOOK) && OverpoweredConfig.get().enchantBooks()) {
+						ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
+						book.set(DataComponents.STORED_ENCHANTMENTS,
+								self.itemToEnchant.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
+						self.itemToEnchant = book;
 					}
 
 					self.enchants.clear();
@@ -456,6 +475,11 @@ public class ManaEnchanterBlockEntity extends BlockEntity implements ManaReceive
 		return ClientboundBlockEntityDataPacket.create(this);
 	}
 
+	/** Enchanted books, and with the Overpowered option any enchanted item. */
+	private static boolean isEnchantmentSource(ItemStack item) {
+		return item.is(Items.ENCHANTED_BOOK) || OverpoweredConfig.get().treatEnchantedItemAsBook() && item.isEnchanted();
+	}
+
 	private boolean hasEnchantAlready(Holder<Enchantment> enchant) {
 		for (EnchantmentInstance data : enchants) {
 			if (data.enchantment == enchant) {
@@ -467,8 +491,19 @@ public class ManaEnchanterBlockEntity extends BlockEntity implements ManaReceive
 	}
 
 	private boolean isEnchantmentValid(@Nullable Holder<Enchantment> ench) {
-		if (ench == null || !ench.value().canEnchant(itemToEnchant)) {
+		if (ench == null) {
 			return false;
+		}
+		OverpoweredConfig.Access config = OverpoweredConfig.get();
+		// Overpowered: a book takes any enchantment, and conflicting enchantments may be allowed
+		if (config.enchantBooks() && itemToEnchant.is(Items.BOOK)) {
+			return true;
+		}
+		if (!ench.value().canEnchant(itemToEnchant)) {
+			return false;
+		}
+		if (config.ignoresCompatibleCheck()) {
+			return true;
 		}
 
 		for (EnchantmentInstance data : enchants) {

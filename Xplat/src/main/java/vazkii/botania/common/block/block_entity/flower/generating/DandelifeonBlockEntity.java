@@ -17,11 +17,13 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import vazkii.botania.api.block_entity.GeneratingFlowerBlockEntity;
 import vazkii.botania.api.block_entity.RadiusDescriptor;
+import vazkii.botania.api.overpowered.DandelifeonRules;
 import vazkii.botania.common.block.BotaniaBlocks;
 import vazkii.botania.common.block.block_entity.BotaniaBlockEntities;
 import vazkii.botania.common.block.block_entity.CellularBlockEntity;
 import vazkii.botania.common.helper.MathHelper;
 import vazkii.botania.common.helper.NbtHelper;
+import vazkii.botania.xplat.OverpoweredConfig;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -94,10 +96,11 @@ public class DandelifeonBlockEntity extends GeneratingFlowerBlockEntity {
 				int adj = table.getAdjCells(i, j);
 
 				int newLife;
-				if (adj == 3 && oldLife == Cell.DEAD) {
+				// Overpowered: the rules come from the config or DandelifeonRules (default: vanilla B3/S23)
+				if (oldLife == Cell.DEAD && DandelifeonRules.checkRuleNew(adj)) {
 					// spawn new cell
 					newLife = table.getSpawnCellGeneration(i, j);
-				} else if ((adj == 2 || adj == 3) && Cell.isLive(oldLife)) {
+				} else if (Cell.isLive(oldLife) && DandelifeonRules.checkRuleKeep(adj)) {
 					// sustain extant cell
 					newLife = oldLife + 1;
 				} else {
@@ -124,6 +127,11 @@ public class DandelifeonBlockEntity extends GeneratingFlowerBlockEntity {
 					changes.add(new LifeUpdate(i, j, newLife, oldLife));
 				}
 			}
+		}
+
+		// Overpowered: optionally keep the other cells when the center consumes some
+		if (wipe && OverpoweredConfig.get().skipDandelifeonClearBoard()) {
+			wipe = false;
 		}
 
 		BlockPos.MutableBlockPos changePos = new BlockPos.MutableBlockPos();

@@ -34,8 +34,10 @@ public class TerrasteelHelmetLayer extends RenderLayer<AbstractClientPlayer, Pla
 	@Override
 	public void render(PoseStack ms, MultiBufferSource buffers, int light, AbstractClientPlayer player, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
 		ItemStack helm = player.getItemBySlot(EquipmentSlot.HEAD);
-		if (!helm.isEmpty() && helm.getItem() instanceof TerrasteelHelmItem terraHelm) {
-			if (TerrasteelHelmItem.hasAnyWill(helm) && !terraHelm.hasPhantomInk(helm)) {
+		// Overpowered: also helmets of other mods that took Ancient Wills
+		if (TerrasteelHelmItem.isWillHelmet(helm)) {
+			boolean inked = helm.getItem() instanceof TerrasteelHelmItem terraHelm && terraHelm.hasPhantomInk(helm);
+			if (TerrasteelHelmItem.hasAnyWill(helm) && !inked) {
 				ms.pushPose();
 				getParentModel().head.translateAndRotate(ms);
 				ms.translate(-0.2, -0.15, -0.3);
